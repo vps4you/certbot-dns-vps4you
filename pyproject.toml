@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "certbot-dns-vps4you"
+version = "0.1.0"
+description = "VPS4You API v2 DNS Authenticator plugin for Certbot"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "VPS4You", email = "support@vps4you.hu" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Plugins",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: Name Service (DNS)",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.optional-dependencies]
+certbot = ["certbot>=2.0.0"]
+
+[project.urls]
+Homepage = "https://vps4you.hu"
+Documentation = "https://vps4you.hu/api/v2/openapi.yaml"
+
+[project.entry-points."certbot.plugins"]
+dns-vps4you = "certbot_dns_vps4you.dns_vps4you:Authenticator"
+
+[tool.setuptools.packages.find]
+include = ["certbot_dns_vps4you*"]
