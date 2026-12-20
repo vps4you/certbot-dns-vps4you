@@ -67,7 +67,8 @@ except ImportError:
             validate: Callable[[Any], None] | None = None,
         ) -> Any:
             _ = (key, label)
-            cred_path = getattr(self.config, f"{self.name}_credentials", None) or getattr(
+            cred_prefix = self.name.replace("-", "_")
+            cred_path = getattr(self.config, f"{cred_prefix}_credentials", None) or getattr(
                 self.config, "credentials", None
             )
             if not cred_path:
