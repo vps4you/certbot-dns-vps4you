@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import configparser
 import logging
+import os
+import stat
 from typing import Any, Callable
+import warnings
 
 from .client import DEFAULT_API_URL, DEFAULT_TTL, VPS4YouClient, VPS4YouClientError, clamp_ttl
 
@@ -27,6 +30,17 @@ except ImportError:
         """Minimal INI credentials loader for offline/test usage without certbot."""
 
         def __init__(self, path: str, prefix: str = "") -> None:
+            try:
+                mode = os.stat(path).st_mode
+                if mode & (stat.S_IRWXG | stat.S_IRWXO):
+                    warnings.warn(
+                        f"Unsafe permissions on credentials configuration file: {path} "
+                        "(should not be accessible by group or others, e.g. chmod 600).",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+            except OSError:
+                pass
             self._parser = configparser.ConfigParser(interpolation=None)
             with open(path, "r", encoding="utf-8") as fh:
                 content = fh.read()
@@ -57,7 +71,6 @@ except ImportError:
             default_propagation_seconds: int = 30,
         ) -> None:
             add("propagation-seconds", default=default_propagation_seconds, type=int)
-            add("credentials", default=None)
 
         def _configure_credentials(
             self,
@@ -124,9 +137,10 @@ class Authenticator(_BaseDNSAuthenticator):
         )
 
     def _perform(self, domain: str, validation_name: str, validation: str) -> None:
+        client = self._get_client()
         ttl = clamp_ttl(int(self._configured_ttl()))
         try:
-            self._get_client().add_txt_record(domain, validation_name, validation, ttl=ttl)
+            client.add_txt_record(domain, validation_name, validation, ttl=ttl)
         except VPS4YouClientError as exc:
             logger.debug("VPS4You add_txt_record failed for %s: %s", validation_name, exc)
             raise _PluginError(f"Error adding TXT record for {validation_name}: {exc}") from exc

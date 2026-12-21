@@ -423,7 +423,7 @@ class VPS4YouClient:
         if not record_content:
             raise VPS4YouClientError("TXT record value must not be empty.")
 
-        zone = self.find_zone(domain or norm_name)
+        zone = self.find_zone(norm_name or domain)
         domain_id = int(zone["id"])
         if domain_id <= 0:
             raise VPS4YouClientError(f"Invalid domain ID returned for zone '{zone.get('domain')}'.")
@@ -474,7 +474,7 @@ class VPS4YouClient:
             return deleted
 
         # Fallback lookup when record was created in a separate process.
-        zone = self.find_zone(domain or norm_name)
+        zone = self.find_zone(norm_name or domain)
         domain_id = int(zone["id"])
         zone_domain = str(zone.get("domain") or "")
         for rec in self.list_dns_records(domain_id):

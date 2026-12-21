@@ -6,19 +6,19 @@ on:
       - 'v*'
   workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write
+permissions: {}
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
 
@@ -30,5 +30,55 @@ jobs:
           python3 -m pip install --upgrade pip build
           python3 -m build
 
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Verify release tag matches built package version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          python3 - <<'PY'
+          import glob, os, sys, zipfile
+          from email.parser import Parser
+
+          if os.environ.get("REF_TYPE") != "tag":
+              sys.exit(f"Refusing to publish from non-tag ref {os.environ.get('REF_NAME')!r} (ref_type={os.environ.get('REF_TYPE')!r}).")
+
+          wheels = sorted(glob.glob("dist/*.whl"))
+          if len(wheels) != 1:
+              sys.exit(f"Expected exactly 1 wheel in dist/, found {len(wheels)}: {wheels}")
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              meta_names = [n for n in zf.namelist() if n.endswith(".dist-info/METADATA")]
+              if len(meta_names) != 1:
+                  sys.exit(f"Expected exactly 1 METADATA entry in {wheels[0]}, found {meta_names}")
+              meta = Parser().parsestr(zf.read(meta_names[0]).decode("utf-8"))
+
+          pkg_version = meta.get("Version", "").strip()
+          expected_tag = f"v{pkg_version}"
+          actual_tag = os.environ.get("REF_NAME", "").strip()
+          if not pkg_version or actual_tag != expected_tag:
+              sys.exit(f"Tag mismatch: got {actual_tag!r}, expected {expected_tag!r}")
+          print(f"Verified tag {actual_tag} matches wheel version {pkg_version}")
+          PY
+
       - name: Publish to PyPI (OIDC Trusted Publishing)
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

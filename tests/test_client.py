@@ -299,6 +299,26 @@ class TestVPS4YouClient(unittest.TestCase):
         self.assertEqual(idn_zone["id"], 6)
         self.assertEqual(idn_zone["domain"], "xn--rvz-dla6d.hu")
 
+    def test_delegated_acme_challenge_child_zone(self) -> None:
+        with self.state.lock:
+            self.state.domains.append(
+                {"id": 7, "domain": "_acme-challenge.app.example.hu", "status_code": 3}
+            )
+        client = VPS4YouClient(self.token, self.api_url)
+        rec = client.add_txt_record(
+            "app.example.hu", "_acme-challenge.app.example.hu", "delegated-val", ttl=120
+        )
+        self.assertEqual(len(self.state.records.get(7, [])), 1)
+        self.assertEqual(len(self.state.records.get(3, [])), 0)
+        self.assertEqual(rec["data"], "delegated-val")
+
+        # Fallback delete from a fresh client without in-memory record cache must also use the child zone.
+        fresh = VPS4YouClient(self.token, self.api_url)
+        self.assertTrue(
+            fresh.del_txt_record("app.example.hu", "_acme-challenge.app.example.hu", "delegated-val")
+        )
+        self.assertEqual(len(self.state.records.get(7, [])), 0)
+
     def test_validation_and_redaction_edge_cases(self) -> None:
         with self.assertRaises(VPS4YouClientError):
             VPS4YouClient("v4y_live_\x00bad", self.api_url)
